@@ -66,12 +66,6 @@ func (s *Store) DeactivateUser(_ context.Context, id string, at time.Time) error
 	u.Active = false
 	u.DeactivatedAt = &at
 	s.users[id] = u
-	for key, session := range s.sessions {
-		if session.UserID == id {
-			session.RevokedAt = &at
-			s.sessions[key] = session
-		}
-	}
 	return nil
 }
 func (s *Store) CreateSession(_ context.Context, v domain.Session) error {

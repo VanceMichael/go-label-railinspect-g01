@@ -50,22 +50,14 @@ func (s *Store) CreateUser(ctx context.Context, u domain.User) error {
 	return nil
 }
 func (s *Store) DeactivateUser(ctx context.Context, id string, at time.Time) error {
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	tag, err := tx.Exec(ctx, `UPDATE users SET active=false,deactivated_at=$2 WHERE id=$1`, id, at)
+	tag, err := s.db.Exec(ctx, `UPDATE users SET active=false,deactivated_at=$2 WHERE id=$1`, id, at)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		return domain.ErrNotFound
 	}
-	if _, err = tx.Exec(ctx, `UPDATE sessions SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL`, id, at); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	return nil
 }
 func (s *Store) CreateSession(ctx context.Context, v domain.Session) error {
 	_, err := s.db.Exec(ctx, `INSERT INTO sessions(id,user_id,token_hash,expires_at,created_at) VALUES($1,$2,$3,$4,$5)`, v.ID, v.UserID, v.TokenHash, v.ExpiresAt, v.CreatedAt)

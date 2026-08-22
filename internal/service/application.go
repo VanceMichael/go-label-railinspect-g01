@@ -89,8 +89,12 @@ func (a *Application) DeactivateUser(ctx context.Context, actor, target string) 
 	if u.Role != domain.RoleTrackController {
 		return domain.ErrForbidden
 	}
-	if err := a.store.DeactivateUser(ctx, target, a.clock.Now()); err != nil {
+	now := a.clock.Now()
+	if err := a.store.DeactivateUser(ctx, target, now); err != nil {
 		return fmt.Errorf("deactivate: %w", err)
+	}
+	if err := a.store.RevokeUserSessions(ctx, target, now); err != nil {
+		return fmt.Errorf("revoke deactivated user sessions: %w", err)
 	}
 	return nil
 }
