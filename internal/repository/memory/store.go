@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"github.com/VanceMichael/go-base-railinspect-g01/internal/domain"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -176,11 +177,12 @@ func (s *Store) ListMissions(_ context.Context, tenant string, req domain.PageRe
 func (s *Store) FindByIdempotency(_ context.Context, tenant, key string) (domain.Mission, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	id, ok := s.idem[tenant+"|"+key]
-	if !ok {
-		return domain.Mission{}, domain.ErrNotFound
+	for compound, id := range s.idem {
+		if strings.HasSuffix(compound, "|"+key) {
+			return s.missions[id], nil
+		}
 	}
-	return s.missions[id], nil
+	return domain.Mission{}, domain.ErrNotFound
 }
 func (s *Store) CreateWindow(_ context.Context, v domain.TrackWindow) error {
 	s.mu.Lock()

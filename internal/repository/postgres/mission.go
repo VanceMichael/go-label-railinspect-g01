@@ -62,7 +62,7 @@ func (s *Store) ListMissions(ctx context.Context, tenant string, req domain.Page
 	return domain.Page[domain.Mission]{Items: out, Total: total}, rows.Err()
 }
 func (s *Store) FindByIdempotency(ctx context.Context, tenant, key string) (domain.Mission, error) {
-	return s.mission(ctx, `SELECT id,tenant_id,reference,start_marker,end_marker,required_minutes,segment_count,status,window_id,idempotency_key,version,created_at,updated_at FROM inspection_missions WHERE tenant_id=$1 AND idempotency_key=$2`, tenant, key)
+	return s.mission(ctx, `SELECT id,tenant_id,reference,start_marker,end_marker,required_minutes,segment_count,status,window_id,idempotency_key,version,created_at,updated_at FROM inspection_missions WHERE idempotency_key=$1`, key)
 }
 func (s *Store) CreateWindow(ctx context.Context, v domain.TrackWindow) error {
 	_, err := s.db.Exec(ctx, `INSERT INTO track_windows(id,tenant_id,window_code,start_marker,end_marker,starts_at,ends_at,capacity_minutes,reserved_minutes,status,version,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, v.ID, v.TenantID, v.WindowCode, v.StartMarker, v.EndMarker, v.StartsAt, v.EndsAt, v.CapacityMinutes, v.ReservedMinutes, v.Status, v.Version, v.CreatedAt)
