@@ -155,6 +155,12 @@ func (a *Application) AssignMission(ctx context.Context, u domain.User, id, wind
 	if err != nil {
 		return domain.Mission{}, fmt.Errorf("assign inspection mission: %w", err)
 	}
+	if assigned.WindowID == nil || *assigned.WindowID != windowID {
+		return domain.Mission{}, domain.ErrState
+	}
+	if err := a.store.UpdateWindowStatus(ctx, u.TenantID, windowID, domain.WindowInUse, window.Version); err != nil {
+		return domain.Mission{}, fmt.Errorf("activate inspection window: %w", err)
+	}
 	return assigned, nil
 }
 func (a *Application) TransitionMission(ctx context.Context, u domain.User, id string, next domain.MissionStatus) (domain.Mission, error) {
