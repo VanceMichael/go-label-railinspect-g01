@@ -99,7 +99,5 @@ func (w *Workflow) Get(mission string) (Case, error) {
 	if !ok {
 		return Case{}, domain.ErrNotFound
 	}
-	c.Documents = append([]Document(nil), c.Documents...)
-	c.Notes = append([]string(nil), c.Notes...)
 	return c, nil
 }
