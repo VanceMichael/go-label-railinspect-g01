@@ -1,0 +1,6 @@
+.git
+.gitignore
+.env
+*.db
+*.sqlite
+coverage.out
