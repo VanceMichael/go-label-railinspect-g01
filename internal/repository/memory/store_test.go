@@ -103,3 +103,38 @@ func TestMemoryAssignmentRejectsSectionMismatchWithoutReservation(t *testing.T) 
 		t.Fatal("reservation leaked", window.ReservedMinutes)
 	}
 }
+
+// TestMemoryIdempotencyTenantScopedReplay covers the field flow where two
+// tenants (tenant-a/planner-a with DYN-A-001 -> mission-a, tenant-b/planner-b
+// with DYN-B-001 -> mission-b) share the same idempotency key
+// (shared-possession-request). A duplicate request from the same tenant must
+// keep returning that tenant's original mission, and a replay with a different
+// id must never resolve to another tenant's mission.
+func TestMemoryIdempotencyTenantScopedReplay(t *testing.T) {
+	s := New()
+	now := time.Now().UTC()
+	shared := "shared-possession-request"
+	missionA := domain.Mission{ID: "mission-a", TenantID: "tenant-a", Reference: "DYN-A-001", StartMarker: "KM-010", EndMarker: "KM-080", RequiredMinutes: 6, SegmentCount: 1, Status: domain.MissionPlanned, IdempotencyKey: shared, Version: 1, CreatedAt: now, UpdatedAt: now}
+	missionB := domain.Mission{ID: "mission-b", TenantID: "tenant-b", Reference: "DYN-B-001", StartMarker: "KM-010", EndMarker: "KM-080", RequiredMinutes: 6, SegmentCount: 1, Status: domain.MissionPlanned, IdempotencyKey: shared, Version: 1, CreatedAt: now, UpdatedAt: now}
+	if err := s.CreateMission(context.Background(), missionA); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateMission(context.Background(), missionB); err != nil {
+		t.Fatal(err)
+	}
+
+	// ignored-replay: a duplicate request from tenant-a returns the original mission-a.
+	replayed, err := s.FindByIdempotency(context.Background(), "tenant-a", shared)
+	if err != nil || replayed.ID != "mission-a" {
+		t.Fatalf("tenant-a replay: %v %#v", err, replayed)
+	}
+	replayedB, err := s.FindByIdempotency(context.Background(), "tenant-b", shared)
+	if err != nil || replayedB.ID != "mission-b" {
+		t.Fatalf("tenant-b replay: %v %#v", err, replayedB)
+	}
+
+	// different-id: a third tenant with no record must not resolve to another tenant's mission.
+	if _, err := s.FindByIdempotency(context.Background(), "tenant-c", shared); err != domain.ErrNotFound {
+		t.Fatalf("tenant-c expected not found, got %#v", err)
+	}
+}
