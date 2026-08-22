@@ -64,8 +64,5 @@ func (r *Router) Deliver(ctx context.Context, v Message) error {
 	if !ok {
 		return domain.ErrNotFound
 	}
-	if err := s.Send(ctx, v); err != nil {
-		return s.Send(ctx, v)
-	}
-	return nil
+	return s.Send(ctx, v)
 }
