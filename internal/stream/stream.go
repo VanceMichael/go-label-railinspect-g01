@@ -37,11 +37,7 @@ func (b *Bus[T]) Publish(ctx context.Context, v T) error {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	for _, ch := range b.subscribers {
-		select {
-		case ch <- v:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
+		ch <- v
 	}
 	return nil
 }
