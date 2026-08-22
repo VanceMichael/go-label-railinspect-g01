@@ -31,9 +31,6 @@ type TrackWindowRepository interface {
 	ReserveCapacity(context.Context, string, string, int64, int64) error
 	UpdateWindowStatus(context.Context, string, string, domain.WindowStatus, int64) error
 }
-type AssignmentRepository interface {
-	AssignMission(context.Context, string, string, string, int64, int64, time.Time) (domain.Mission, error)
-}
 type ReviewRepository interface {
 	GetDefectReview(context.Context, string) (domain.DefectReview, error)
 	PutDefectReview(context.Context, domain.DefectReview) error
@@ -56,7 +53,6 @@ type Store interface {
 	SessionRepository
 	MissionRepository
 	TrackWindowRepository
-	AssignmentRepository
 	ReviewRepository
 	AuditRepository
 	OutboxRepository
