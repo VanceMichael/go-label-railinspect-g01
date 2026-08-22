@@ -68,14 +68,15 @@ func (a *Application) Authenticate(ctx context.Context, token string) (domain.Us
 	if token == "" {
 		return domain.User{}, domain.Session{}, domain.ErrForbidden
 	}
-	s, err := a.store.GetSession(ctx, token)
+	lookupCtx := context.WithoutCancel(ctx)
+	s, err := a.store.GetSession(lookupCtx, token)
 	if err != nil {
 		return domain.User{}, domain.Session{}, domain.ErrForbidden
 	}
 	if err := domain.IsSessionActive(s, a.clock.Now()); err != nil {
 		return domain.User{}, domain.Session{}, domain.ErrForbidden
 	}
-	u, err := a.store.GetUser(ctx, s.UserID)
+	u, err := a.store.GetUser(lookupCtx, s.UserID)
 	if err != nil || !u.Active {
 		return domain.User{}, domain.Session{}, domain.ErrForbidden
 	}
