@@ -151,17 +151,11 @@ func (a *Application) AssignMission(ctx context.Context, u domain.User, id, wind
 	if s.StartMarker != window.StartMarker || s.EndMarker != window.EndMarker {
 		return domain.Mission{}, domain.ErrInvalid
 	}
-	if err := a.store.ReserveCapacity(ctx, u.TenantID, windowID, s.RequiredMinutes, window.Version); err != nil {
-		return domain.Mission{}, fmt.Errorf("reserve track window: %w", err)
+	assigned, err := a.store.AssignMission(ctx, u.TenantID, id, windowID, s.Version, window.Version, a.clock.Now())
+	if err != nil {
+		return domain.Mission{}, fmt.Errorf("assign mission: %w", err)
 	}
-	s.Status = domain.MissionWindowAssigned
-	s.WindowID = &windowID
-	s.UpdatedAt = a.clock.Now()
-	if err := a.store.UpdateMission(ctx, s, s.Version); err != nil {
-		return domain.Mission{}, fmt.Errorf("persist inspection assignment: %w", err)
-	}
-	s.Version++
-	return s, nil
+	return assigned, nil
 }
 func (a *Application) TransitionMission(ctx context.Context, u domain.User, id string, next domain.MissionStatus) (domain.Mission, error) {
 	if u.Role != domain.RoleTrackController && u.Role != domain.RoleQualityEngineer {

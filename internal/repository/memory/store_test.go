@@ -103,3 +103,54 @@ func TestMemoryAssignmentRejectsSectionMismatchWithoutReservation(t *testing.T) 
 		t.Fatal("reservation leaked", window.ReservedMinutes)
 	}
 }
+
+// TestMemoryAssignmentIsAtomicOnStaleVersion verifies that when a caller passes
+// a stale mission version, the atomic assignment is rejected with ErrConflict
+// and no window capacity is reserved — the reservation and mission advance
+// are applied together or not at all.
+func TestMemoryAssignmentIsAtomicOnStaleVersion(t *testing.T) {
+	s := New()
+	now := time.Now().UTC()
+	mission := domain.Mission{ID: "s", TenantID: "t", Reference: "R", StartMarker: "KM-010", EndMarker: "KM-080", RequiredMinutes: 6, SegmentCount: 1, Status: domain.MissionPlanned, Version: 1, CreatedAt: now, UpdatedAt: now}
+	_ = s.CreateMission(context.Background(), mission)
+	_ = s.CreateWindow(context.Background(), domain.TrackWindow{ID: "l", TenantID: "t", WindowCode: "AB1", StartMarker: "KM-010", EndMarker: "KM-080", StartsAt: now.Add(time.Hour), EndsAt: now.Add(2 * time.Hour), CapacityMinutes: 10, Status: domain.WindowOpen, Version: 1, CreatedAt: now})
+	// Advance the stored mission so the caller's version (1) is stale (store=2).
+	mission.Version = 2
+	mission.UpdatedAt = now.Add(time.Minute)
+	if err := s.UpdateMission(context.Background(), mission, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AssignMission(context.Background(), "t", "s", "l", 1, 1, now); err != domain.ErrConflict {
+		t.Fatalf("expected conflict, got %v", err)
+	}
+	window, _ := s.GetWindow(context.Background(), "t", "l")
+	if window.ReservedMinutes != 0 || window.Version != 1 {
+		t.Fatalf("capacity leaked on stale version: reserved=%d version=%d", window.ReservedMinutes, window.Version)
+	}
+	stored, _ := s.GetMission(context.Background(), "t", "s")
+	if stored.Status != domain.MissionPlanned || stored.WindowID != nil {
+		t.Fatalf("mission advanced despite conflict: status=%s window=%v", stored.Status, stored.WindowID)
+	}
+}
+
+// TestMemoryAssignmentIsAtomicOnStaleWindowVersion mirrors the above for a
+// stale window version, confirming the mission is not advanced when the
+// window reservation cannot be applied.
+func TestMemoryAssignmentIsAtomicOnStaleWindowVersion(t *testing.T) {
+	s := New()
+	now := time.Now().UTC()
+	_ = s.CreateMission(context.Background(), domain.Mission{ID: "s", TenantID: "t", Reference: "R", StartMarker: "KM-010", EndMarker: "KM-080", RequiredMinutes: 6, SegmentCount: 1, Status: domain.MissionPlanned, Version: 1, CreatedAt: now, UpdatedAt: now})
+	_ = s.CreateWindow(context.Background(), domain.TrackWindow{ID: "l", TenantID: "t", WindowCode: "AB1", StartMarker: "KM-010", EndMarker: "KM-080", StartsAt: now.Add(time.Hour), EndsAt: now.Add(2 * time.Hour), CapacityMinutes: 10, Status: domain.WindowOpen, Version: 1, CreatedAt: now})
+	// Caller passes a stale window version (2) while the store is at 1.
+	if _, err := s.AssignMission(context.Background(), "t", "s", "l", 1, 2, now); err != domain.ErrConflict {
+		t.Fatalf("expected conflict, got %v", err)
+	}
+	window, _ := s.GetWindow(context.Background(), "t", "l")
+	if window.ReservedMinutes != 0 || window.Version != 1 {
+		t.Fatalf("capacity leaked on stale window version: reserved=%d version=%d", window.ReservedMinutes, window.Version)
+	}
+	stored, _ := s.GetMission(context.Background(), "t", "s")
+	if stored.Status != domain.MissionPlanned || stored.WindowID != nil {
+		t.Fatalf("mission advanced despite conflict: status=%s window=%v", stored.Status, stored.WindowID)
+	}
+}

@@ -56,5 +56,9 @@ type Store interface {
 	ReviewRepository
 	AuditRepository
 	OutboxRepository
+	// AssignMission atomically reserves window capacity and advances the
+	// mission to window_assigned under row locks and version checks. It must
+	// not leave a partial reservation if any guard fails.
+	AssignMission(context.Context, string, string, string, int64, int64, time.Time) (domain.Mission, error)
 	Ping(context.Context) error
 }
