@@ -106,6 +106,30 @@ func (s *Store) RevokeUserSessions(_ context.Context, user string, at time.Time)
 	}
 	return nil
 }
+
+// DeactivateUserAndRevokeSessions performs the user deactivation and the session
+// revocation under a single store lock, so the two writes are observable atomically.
+// When either step cannot be applied the user record and its sessions are left
+// untouched: a user that does not exist yields ErrNotFound without revoking any
+// session, and a revocation pass over the in-memory map cannot fail.
+func (s *Store) DeactivateUserAndRevokeSessions(_ context.Context, id string, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u, ok := s.users[id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	u.Active = false
+	u.DeactivatedAt = &at
+	s.users[id] = u
+	for key, v := range s.sessions {
+		if v.UserID == id {
+			v.RevokedAt = &at
+			s.sessions[key] = v
+		}
+	}
+	return nil
+}
 func (s *Store) CreateMission(_ context.Context, v domain.Mission) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

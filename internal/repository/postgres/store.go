@@ -87,6 +87,34 @@ func (s *Store) RevokeUserSessions(ctx context.Context, id string, at time.Time)
 	_, err := s.db.Exec(ctx, `UPDATE sessions SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL`, id, at)
 	return err
 }
+
+// DeactivateUserAndRevokeSessions atomically deactivates the target user and revokes
+// every active session for that user inside a single database transaction. The user
+// row is locked first; if the session revocation fails the transaction is rolled back,
+// so the user remains active with deactivated_at null and its existing sessions stay
+// unrevoked. A missing user yields ErrNotFound and no session is touched.
+func (s *Store) DeactivateUserAndRevokeSessions(ctx context.Context, id string, at time.Time) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var active bool
+	err = tx.QueryRow(ctx, `SELECT active FROM users WHERE id=$1 FOR UPDATE`, id).Scan(&active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE users SET active=false,deactivated_at=$2 WHERE id=$1`, id, at); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE sessions SET revoked_at=$2 WHERE user_id=$1 AND revoked_at IS NULL`, id, at); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
 func isUnique(err error) bool {
 	return err != nil && len(err.Error()) > 0 && contains(err.Error(), "duplicate key")
 }

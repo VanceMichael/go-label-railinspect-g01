@@ -90,11 +90,8 @@ func (a *Application) DeactivateUser(ctx context.Context, actor, target string) 
 		return domain.ErrForbidden
 	}
 	now := a.clock.Now()
-	if err := a.store.DeactivateUser(ctx, target, now); err != nil {
-		return fmt.Errorf("deactivate: %w", err)
-	}
-	if err := a.store.RevokeUserSessions(ctx, target, now); err != nil {
-		return fmt.Errorf("revoke deactivated user sessions: %w", err)
+	if err := a.store.DeactivateUserAndRevokeSessions(ctx, target, now); err != nil {
+		return fmt.Errorf("deactivate user and revoke sessions: %w", err)
 	}
 	return nil
 }

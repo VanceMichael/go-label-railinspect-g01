@@ -18,6 +18,14 @@ type SessionRepository interface {
 	RevokeSession(context.Context, string, time.Time) error
 	RevokeUserSessions(context.Context, string, time.Time) error
 }
+
+// DeactivateUserAndRevokeSessions atomically marks the target user inactive and revokes
+// every active session for that user. Either both writes persist together or neither does,
+// so a failure while persisting the session revocation leaves the user active (active=true,
+// deactivated_at nil) and its existing sessions unrevoked.
+type DeactivationRepository interface {
+	DeactivateUserAndRevokeSessions(context.Context, string, time.Time) error
+}
 type MissionRepository interface {
 	CreateMission(context.Context, domain.Mission) error
 	GetMission(context.Context, string, string) (domain.Mission, error)
@@ -54,6 +62,7 @@ type OutboxRepository interface {
 type Store interface {
 	UserRepository
 	SessionRepository
+	DeactivationRepository
 	MissionRepository
 	TrackWindowRepository
 	AssignmentRepository
